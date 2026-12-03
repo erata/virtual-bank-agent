@@ -28,11 +28,11 @@ Do **not** install PostgreSQL, Keycloak, Node or the .NET SDK separately just to
 
 ## 2. Clone and first run: local Ollama, no API key
 
-Get the repository from its actual GitHub URL (replace `<REPO_URL>` with the URL shown by the repository's **Code** menu):
+Get the repository from GitHub:
 
 ```bash
-git clone <REPO_URL>
-cd <REPO_DIRECTORY>
+git clone https://github.com/erata/virtual-bank-agent.git
+cd virtual-bank-agent
 ```
 
 Or download the repository ZIP and open a terminal inside the extracted root containing `compose.yaml` and `.env.example`.

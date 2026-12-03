@@ -1,4 +1,16 @@
-> **DESIGN SPECIFICATION / HISTORICAL ROADMAP — NOT AN IMPLEMENTATION STATUS REPORT.** Some earlier sections specify a standalone Agent Service and Microsoft Agent Framework; ADR-0009 and ADR-0011 supersede that architecture. Current v4 source decisions: one layered modular-monolith API, in-process Semantic Kernel Assistant, OpenRouter defaults, EF Core schema migrations, PostgreSQL RLS. Refer to `README.md`, `docs/architecture.md` and `docs/VALIDATION_STATUS.md` for what exists and what has actually been verified.
+> **Documentation status:** This document preserves the original design requirements and the historical
+> implementation roadmap. It is **not** the authoritative source for current feature completion.
+>
+> For the current implementation, see:
+> - [README](README.md)
+> - [Architecture](docs/architecture.md)
+> - [Validation status](docs/VALIDATION_STATUS.md)
+> - [Banking operations](docs/BANKING_OPERATIONS.md)
+> - [RAG evaluation](docs/RAG_EVALUATION.md)
+>
+> In case of conflict, the current source code, accepted ADRs and dated validation evidence take precedence over
+> historical plans. Some sections below specify a standalone Agent Service and Microsoft Agent Framework;
+> ADR-0009 and ADR-0011 supersede that architecture.
 
 <!--
   PROJECT_SPEC.md — binding implementation specification, version 1.0.8
@@ -29,9 +41,9 @@
 
 # VIRTUALBANK — PERMISSION-AWARE ENTERPRISE AI AGENT
 
-## PROJECT_SPEC.md — FINAL MASTER IMPLEMENTATION SPECIFICATION
+## PROJECT_SPEC.md — Historical Design Specification & Implementation Roadmap
 
-### Version 1.0.8 — Binding Architecture and Implementation Contract
+### Version 1.0.8 — original architecture requirements (implementation status: see below)
 
 **Project:** VirtualBank\
 **Repository:** `virtual-bank-agent`\
@@ -43,26 +55,23 @@
 **Engineering Language:** English\
 **Supported RAG Languages:** English, German, Turkish and mixed-language queries
 
-### Current implementation contract (overrides superseded service descriptions below)
+### Current implementation status (summary; details in the linked documents)
 
-- **Name:** `VirtualBank` is the product and fictional demonstration organization. Source assemblies,
-  solution, namespaces, repository and Angular package use the VirtualBank / `virtual-bank-*` identity.
-- **M1 business backend:** one ASP.NET Core resource server in five assemblies:
-  `VirtualBank.Model`, `.Application`, `.Infrastructure`, `.Presentation`, `.Web`.
-  Customers and Credit are modules within the same host and share the single JWT audience
-  `virtual-bank-api`, but have separate least-privilege PostgreSQL runtime users and databases.
-  No separate Customer/Credit resource servers exist in this version. See ADR-0009.
-- **M2 assistant (implemented, ADR-0011):** an `Assistant` module inside the same API. Seven tools are adapters over
-  the existing use cases; `ToolPolicyGate` (budget, known tool, permission, risk tier, write budget, arguments)
-  runs before every call; notices come from application code. Runtime port with two adapters: Semantic Kernel +
-  OpenRouter (`gpt-4o-mini`) and a deterministic offline runtime (default). This supersedes the earlier plan of a
-  separate agent process on Microsoft Agent Framework for M2; a separate process with token exchange remains M5.
-- **M3 retrieval:** multilingual embeddings, document ACLs, ingestion, secure RAG and pgvector similarity
-  search remain **planned**, not implemented. The pgvector-capable image is not a working vector index.
-- **Milestone state:** M1 business API and UI source exist; real .NET / Docker / Keycloak / database
-  end-to-end compatibility is not yet independently verified. EF Core Code First is planned for M1.6.
-- Historical descriptions of two Customer/Credit API processes, separate JWT audiences, or split
-  Clean Architecture projects are **superseded** by this contract and ADR-0009.
+| Milestone | Status | Where it is described |
+|---|---|---|
+| M1 identity, Customer/Credit APIs, RLS | Implemented: one ASP.NET Core API in five assemblies (`VirtualBank.Model`, `.Application`, `.Infrastructure`, `.Presentation`, `.Web`), single JWT audience `virtual-bank-api`, separate least-privilege PostgreSQL users and databases | ADR-0009, [architecture](docs/architecture.md) |
+| M1.5 / M1.6 architecture, EF Core Code First | Implemented: `CustomerDbContext`, `CreditDbContext`, `DocumentsDbContext`, versioned migrations with RLS SQL, dedicated migrator | ADR-0007, [EF Core and AI providers](docs/EF_CORE_AND_AI_PROVIDERS.md) |
+| M2 assistant and tool authorization | Implemented in-process with Semantic Kernel (Ollama default, OpenRouter/OpenAI optional, deterministic Offline mode for tests only). The tool catalog covers read, document and self-service tools plus write tools that only prepare confirmation cards; `ToolPolicyGate` checks every call | ADR-0011, ADR-0013, ADR-0014, [`AssistantToolCatalog.cs`](src/VirtualBank.Application/Assistant/Tools/AssistantToolCatalog.cs) |
+| M3 secure multilingual RAG, ACL administration | Implemented: ingestion of 30 synthetic documents (PDF, DOCX, MD, TXT, JSON), `bge-m3` or `text-embedding-3-small` embeddings, pgvector `vector(1024)` with HNSW, RLS before top-K plus `DocumentReadPolicy` | ADR-0012, [RAG evaluation](docs/RAG_EVALUATION.md) |
+| Human-confirmed banking operations | Implemented: transfers, own-account transfers, standing orders, credit applications and decisions, branch cash desk | ADR-0014, [banking operations](docs/BANKING_OPERATIONS.md) |
+| M4 revocation and consistency | Partial: conversation history and confirmation cards are in memory only; assignment-projection synchronization is not complete | [README roadmap](README.md#roadmap-and-limitations) |
+| M5 token exchange | Not implemented (no separate agent process) | Section 12 below |
+| M6 HR and operations data, hardening | Not implemented (see the role gaps in the README) | [README role gaps](README.md#role-gaps-known-not-yet-implemented) |
+
+What has actually been executed (unit, architecture, RLS, Keycloak, Bruno, Playwright, RAG gate) is recorded with
+dates in [validation status](docs/VALIDATION_STATUS.md). Historical descriptions of two Customer/Credit API processes,
+separate JWT audiences, split Clean Architecture projects or a separate agent process are **superseded** by
+ADR-0009 and ADR-0011.
 
 
 ---
@@ -2434,6 +2443,9 @@ Do not create fake successful commands.
 
 # 37. MILESTONES
 
+> **Historical snapshot — superseded.** The milestone texts below are the original plan. For what was built and
+> what is still open, use the status table at the top of this document and [validation status](docs/VALIDATION_STATUS.md).
+
 Follow incremental, demo-driven implementation.
 
 ## M1 — Identity, Customer/Credit APIs and RLS
@@ -2952,3 +2964,10 @@ allow-checked candidate projection but **before** model context. PDF page citati
 embedding-skip checks are included. The patch remains **unverified with actual .NET/NuGet, PostgreSQL
 pgvector and real embedding/LLM runtimes**. This paragraph supersedes contradictory implementation
 status claims elsewhere in this historical specification. See `docs/M3_SECURITY_REVIEW_FIXES.md`.
+
+## Verification update (2026-11-25)
+
+The two 2026-11-22 notes above are historical. The M2/M3 source was later built and exercised end to end on a
+developer machine (.NET 10, Docker Compose, Keycloak, PostgreSQL + pgvector, Ollama and OpenRouter), and the CI
+workflow runs the RLS suite, Keycloak claim checks, the Bruno API collection and the Playwright browser tests against
+the Compose stack. Dated results and what is still not executed are in [validation status](docs/VALIDATION_STATUS.md).

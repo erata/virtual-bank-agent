@@ -1,6 +1,6 @@
 # Secure multilingual RAG evaluation: corpus, ACL and retrieval quality
 
-**Status:** Fixtures and scripts are checked in; **live measurements must be collected separately**. A dry-run confirms manifest/evaluation consistency but cannot prove that BGE-M3 + pgvector retrieved the right chunk or that Ollama used the tool correctly.
+**Status:** Fixtures and scripts are checked in, and a live measurement was recorded on 2026-11-25 (Hit@5 85.7 % on the positive questions, 0 unauthorized hits; see [latest measured result](#latest-measured-result) below). A `--dry-run` only confirms manifest/evaluation consistency; it cannot prove that the embedding model + pgvector retrieved the right chunk or that the chat model used the tool correctly. Re-run the live evaluation after changing the embedding model or the corpus.
 
 ## Dataset design
 

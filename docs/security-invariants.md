@@ -4,14 +4,17 @@ Every invariant maps to automated tests. Status reflects what has **actually exe
 is written. Test levels: **U** unit (`tests/unit`), **D** database (`tests/database/rls-tests.sql`),
 **I** integration (Testcontainers), **A** API (Bruno), **E** end-to-end (Playwright).
 
-Status legend: ✅ verified · 🟡 implemented, not yet executed in CI · ⏳ planned (milestone)
+Status legend: ✅ verified · 🟡 implemented, not yet executed automatically · ⏳ planned (milestone).
+"CI" means the GitHub Actions workflow `tests.yml`, which runs the RLS suite, Keycloak claim checks, the Bruno
+collection and the Playwright tests against the Compose stack; "live-checked" means exercised manually against the
+running stack (see [validation status](VALIDATION_STATUS.md)).
 
 | ID | Invariant | Enforcement | Tests | Status |
 | --- | --- | --- | --- | --- |
-| I1 | LLM cannot authorize operations | `assistant.use` policy, `ToolPolicyGate`, tools only over use cases | U: matrix `*_ASSISTANT_*`; `AssistantTurnTests` (scripted hostile model), `ToolPolicyGateTests`, `Readme_persona_table_holds`; Arch: `Assistant_reaches_modules_only_through_application_use_cases`; A: Bruno `04-assistant` | ✅ unit (mutation-checked) / 🟡 API (CI) |
-| I2 | Downstream APIs enforce access independently | Policy re-check of every RLS row in each API | U: `Row_from_other_branch_is_hidden_even_if_rls_returns_it`, `List_drops_rows_the_policy_denies`, `Unassigned_application_returned_by_a_broken_store_is_hidden_and_audited` (Credit use case); A: Bruno `02-customers`, `03-credit` | ✅ handler / use-case level / 🟡 HTTP (CI) |
-| I3 | Unauthorized content never reaches model context | Secure retriever | I, evals | ⏳ M3 |
-| I4 | APIs validate issuer, signature, lifetime, audience | `AddKeycloakJwtAuthentication` (RS256 only, per-API audience) | A: `no-token`, `wrong-audience`; smoke `WRONG_AUDIENCE` | 🟡 implemented, runs in CI |
+| I1 | LLM cannot authorize operations | `assistant.use` policy, `ToolPolicyGate`, tools only over use cases | U: matrix `*_ASSISTANT_*`; `AssistantTurnTests` (scripted hostile model), `ToolPolicyGateTests`, `Readme_persona_table_holds`; Arch: `Assistant_reaches_modules_only_through_application_use_cases`; A: Bruno `04-assistant` | ✅ unit (mutation-checked) / ✅ API (CI) |
+| I2 | Downstream APIs enforce access independently | Policy re-check of every RLS row in each API | U: `Row_from_other_branch_is_hidden_even_if_rls_returns_it`, `List_drops_rows_the_policy_denies`, `Unassigned_application_returned_by_a_broken_store_is_hidden_and_audited` (Credit use case); A: Bruno `02-customers`, `03-credit` | ✅ handler / use-case level / ✅ HTTP (CI) |
+| I3 | Unauthorized content never reaches model context | RLS before top-K in `PostgresDocumentSearchRepository`; `SecureDocumentSearch` rechecks every hit with `DocumentReadPolicy` | U: `DocumentSecurityTests` (forbidden candidate injected); live RAG gate: 0 unauthorized/forbidden hits over 42 TR/DE/EN cases | ✅ unit / live-checked |
+| I4 | APIs validate issuer, signature, lifetime, audience | `AddKeycloakJwtAuthentication` (RS256 only, per-API audience) | A: `no-token`, `wrong-audience`; smoke `WRONG_AUDIENCE` | ✅ API (CI) |
 | I5 | DB access fails closed without trusted context | RLS helper functions | D: `NO_CONTEXT_FAILS_CLOSED`, `CREDIT_NO_CONTEXT_FAILS_CLOSED`, `APPROVAL_WITHOUT_LIMIT_FAILS_CLOSED` | ✅ |
 | I6 | Cache and conversation are principal-isolated | Agent | U, I | ⏳ M4 |
 | I7 | Revocation follows documented consistency | Token lifetime, ACL freshness | I | ⏳ M4 |
@@ -23,11 +26,11 @@ Status legend: ✅ verified · 🟡 implemented, not yet executed in CI · ⏳ p
 | I13 | Confidential metadata is not disclosed | Disclosure modes, notices | U: `Disclosure_none_produces_no_notice` | ✅ (core) / ⏳ M3 (retrieval) |
 | I14 | Runtime DB roles cannot bypass RLS | Role attributes, FORCE RLS | D: `RUNTIME_ROLES_CANNOT_BYPASS_RLS`, `OWNER_SUBJECT_TO_FORCED_RLS`, `ALL_*_TABLES_FORCE_RLS`, `RUNTIME_ROLE_READ_ONLY`, `CREDIT_API_ROLE_CANNOT_UPDATE`, `WRONG_ROLE_CANNOT_CONNECT_*` | ✅ |
 | I15 | Secrets and sensitive content do not leak through logs | Audit logs IDs and reason codes only; `IncludeErrorDetails=false` | I | 🟡 by design, test pending |
-| I16 | Query language cannot change permissions | Secure retriever | evals | ⏳ M3 |
+| I16 | Query language cannot change permissions | Same RLS + `DocumentReadPolicy` path for every language | live RAG gate: 0 unauthorized hits across 14 TR, 14 DE and 14 EN cases | ✅ live-checked |
 | I17 | Query expansion cannot bypass authorization | Secure retriever | U, evals | ⏳ M3 |
 | I18 | Conversation history cannot bypass current access | Agent | I | ⏳ M4 |
 | I19 | Stale external ACLs fail closed | ACL freshness | I | ⏳ M4/M7 |
-| I20 | Machine identities cannot exceed their permissions | Catalog + policies; machine type only from the signed `principal_type` claim | U: matrix `*_SERVICE_*` (planned modules: design + `NO_POLICY` at runtime); `Machine_type_comes_from_the_principal_type_claim`, `A_human_is_never_a_machine_even_with_a_service_like_name`, `Machine_claim_is_only_issued_by_clients_that_cannot_log_in_humans`, `Machine_claim_from_an_untrusted_client_fails_closed`, `Trusted_machine_clients_match_the_realm_in_every_service`; claims script `SERVICE_ACCOUNT_MACHINE_TYPE`, `SERVICE_ACCOUNT_AUTHORIZED_PARTY`, `ANNA_NOT_A_MACHINE` | ✅ unit / 🟡 Keycloak (CI) |
+| I20 | Machine identities cannot exceed their permissions | Catalog + policies; machine type only from the signed `principal_type` claim | U: matrix `*_SERVICE_*` (planned modules: design + `NO_POLICY` at runtime); `Machine_type_comes_from_the_principal_type_claim`, `A_human_is_never_a_machine_even_with_a_service_like_name`, `Machine_claim_is_only_issued_by_clients_that_cannot_log_in_humans`, `Machine_claim_from_an_untrusted_client_fails_closed`, `Trusted_machine_clients_match_the_realm_in_every_service`; claims script `SERVICE_ACCOUNT_MACHINE_TYPE`, `SERVICE_ACCOUNT_AUTHORIZED_PARTY`, `ANNA_NOT_A_MACHINE` | ✅ unit / ✅ Keycloak (CI) |
 | I21 | Group matching is segment-aware and directional | `GroupPath` | U: `Matching_is_segment_aware`, `Matching_is_directional`, `Malformed_paths_are_rejected` | ✅ |
 | I22 | Analysts reach only customers of their assigned applications | Policy + RLS | U: matrix `ANALYST_*`; D: `CUSTOMER_ASSIGNMENT_PATH_MEHMET`, `CUSTOMER_UNASSIGNED_DENIED`, `ASSIGNMENT_*_DENIED` | ✅ |
 | I23 | Local ACL changes are not overwritten by filesystem sync | Ingestion | I | ⏳ M3/M4 |
@@ -52,7 +55,7 @@ check were skipped (`APPROVAL_OVER_LIMIT_DENIED`, `APPROVAL_FOUR_EYES_DENIED`,
 
 - The unit matrix uses **simulated** Keycloak token claims built from the realm export. That the
   real Keycloak emits the same claims (group full paths, attribute claims, audiences) is verified
-  only by identity integration tests against a running Keycloak (pending).
+  by `scripts/test/keycloak-claims.sh` against a running Keycloak in CI.
 - RLS trusts the context the API sets. It protects against query mistakes, not against a
   compromised API process that sets a false context (see [threat model](threat-model.md)).
 - The projection is seeded, not synchronized, in M1. Assignment revocation is not yet guaranteed.
@@ -84,7 +87,7 @@ To confirm the suites can fail, policies were deliberately broken once and resto
 | `ToolPolicyGate` without the write limit | U: `Only_one_write_per_turn` |
 
 
-### M3 document defense-in-depth source mapping (requires live CI verification)
+### M3 document defense-in-depth source mapping
 
 - I2/I3: `SecureDocumentSearch` reauthorizes RLS-filtered `DocumentSearchCandidate` entries using
   `DocumentReadPolicy` and records any policy/RLS mismatch. `DocumentSecurityTests` injects a
@@ -94,4 +97,6 @@ To confirm the suites can fail, policies were deliberately broken once and resto
   an actually matching public allow. It requires a real indexed pgvector DB.
 - I20: `scripts/test/keycloak-claims.sh` now checks `svc-ingestion`'s real token audience includes
   `virtual-bank-api` in addition to `principal_type=machine`; Keycloak live import must verify this.
-- The new tests **do not constitute a passed real integration run** until executed in CI.
+- `DocumentSecurityTests` and the Keycloak claim checks run in CI. `scripts/test/document-rls-tests.sh` needs an
+  indexed pgvector database and is **not** part of the CI workflow (CI does not index documents); run it locally
+  after indexing.

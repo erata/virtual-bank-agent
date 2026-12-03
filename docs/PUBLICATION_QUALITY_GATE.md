@@ -1,17 +1,17 @@
 # GitHub / Job Application Release Gate
 
-This page is the evidence-oriented release checklist for VirtualBank. **Source code existing is not proof that a runtime scenario passed.** We deliberately do not use a green CI badge or “production-ready” label until the current commit's workflow and live demonstrations pass.
+This page is the evidence-oriented release checklist for VirtualBank. **Source code existing is not proof that a runtime scenario passed.** Do not use a green CI badge or “production-ready” label unless the current commit's workflow and live demonstrations pass; repeat the checklist below for every release.
 
-## Current source corrections in this release
+## Release concerns and their current evidence
 
-| Concern | Remediation in source | Verification still required |
+| Concern | Remediation in source | Evidence (status 2026-11-25, see [validation status](VALIDATION_STATUS.md)) |
 | --- | --- | --- |
-| EF Core snapshots delegated to the live model | Three snapshot classes now contain frozen mappings rather than `DbContext.ConfigureModel()` calls | `dotnet ef migrations has-pending-model-changes` and `dotnet ef migrations script --idempotent` for each DbContext; see [snapshot verification playbook](EF_SNAPSHOT_VERIFICATION.md) |
-| Inconsistent README / architecture description | Root README and `docs/architecture.md` rewritten for v4; older milestone notes labelled historical | Editorial review against real UI and code |
-| No public-release guard for secrets/backups | `.gitignore`, `.dockerignore`, and stdlib `tools/publication_guard.py` | CI execution plus a pre-push scan on a real git repo |
-| No reproducible multilingual retrieval score | 42 labeled multilingual retrieval/ACL scenarios with independent manifest oracle and `tools/evaluate_rag.py` added; local/Unix cross-platform starters and new 30-document corpus shipped | Actual PostgreSQL + embedding provider + 30 indexed docs, Hit@5/MRR@5 and ZERO unauthorized/forbidden hits |
-| Limited illustrations / publication materials | 4 editable DOT diagrams + SVG renders in `docs/assets`; technical articles are published separately (not part of this repository) | Editorial review and user-produced real screenshots |
-| Live integration uncertain | Explicit Windows check script, updated CI model-drift check and release matrix | Successful actual .NET/Compose/Keycloak/Bruno/Playwright runs |
+| EF Core snapshots delegated to the live model | Three snapshot classes now contain frozen mappings rather than `DbContext.ConfigureModel()` calls | Done: `has-pending-model-changes` and `migrations script --idempotent` run for each DbContext in CI and in the publication preflight; see [snapshot verification playbook](EF_SNAPSHOT_VERIFICATION.md) |
+| Inconsistent README / architecture description | Root README and `docs/architecture.md` rewritten for v4; older milestone notes labelled historical; `PROJECT_SPEC.md` marked as historical with a current status table | Editorial review against real UI and code after every feature change |
+| No public-release guard for secrets/backups | `.gitignore`, `.dockerignore`, and stdlib `tools/publication_guard.py` | Done: the guard runs in CI and in the publication preflight |
+| No reproducible multilingual retrieval score | 42 labeled multilingual retrieval/ACL scenarios with independent manifest oracle and `tools/evaluate_rag.py`; 30-document corpus | Done: live run with 30 indexed documents, Hit@5 85.7 %, MRR@5 0.767, 0 unauthorized/forbidden hits ([RAG evaluation](RAG_EVALUATION.md#latest-measured-result)) |
+| Limited illustrations / publication materials | 4 editable DOT diagrams + SVG renders in `docs/assets`; technical articles are published separately (not part of this repository) | Done: real screenshots per role and language in the README (`docs/assets/screenshots`) |
+| Live integration uncertain | Windows/Unix check scripts, CI model-drift check, Compose job in CI | Done: CI runs the Compose stack with RLS suite, Keycloak claims, smoke checks, Bruno and Playwright (green on `main`). Not done: ARM64, load/fault injection, production-like deployment |
 
 ## Mandatory launch checklist
 
@@ -49,7 +49,7 @@ If an old SQL-created DB volume exists, the EF migrator intentionally refuses to
 
 - Do not say “CI 100% green” without a real workflow run for this commit.
 - Do not claim “fully secure against prompt injection”: authorization constrains blast radius, not model behavior.
-- Do not claim validated TR/DE/EN search quality until labeled retrieval scores are measured.
+- Do not generalize the measured TR/DE/EN retrieval score: it holds for the 42-question synthetic set and the stated embedding model, not for real banking corpora.
 - Do not claim all queries use EF LINQ: runtime business repositories still use Npgsql with trusted RLS context.
 - Do not call the example bank a production bank or expose local demo credentials to the internet.
 

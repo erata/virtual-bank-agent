@@ -1,6 +1,6 @@
 # VirtualBank architecture — source-aligned overview (v4 reference)
 
-> **Implementation vs evidence:** This document describes the checked-in v4 source architecture. It does not claim that every integration has passed on a real developer machine. See [Publication quality gate](PUBLICATION_QUALITY_GATE.md) and [Validation status](VALIDATION_STATUS.md).
+> **Implementation vs evidence:** This document describes the checked-in v4 source architecture. Which parts were actually executed (CI and live runs) and which were not is recorded in [Validation status](VALIDATION_STATUS.md); see also the [Publication quality gate](PUBLICATION_QUALITY_GATE.md).
 
 ![Architecture diagram](assets/architecture-overview.svg)
 
@@ -34,7 +34,7 @@ The runtime also contains **different data stores**: `customer_db`, `credit_db` 
 
 ## Agent/Tool Calling
 
-`POST /api/assistant/chat` enters `AskAssistantHandler`. The configured `IAssistantRuntime` runs either `SemanticKernelAssistantRuntime` (OpenRouter/OpenAI/Ollama) or the explicitly selected deterministic `OfflineAssistantRuntime`. The LLM may request registered read tools only; `ToolPolicyGate` validates each call. Tools invoke `ListCustomersHandler`, `GetCreditApplicationHandler`, `SummarizeCustomerBalancesHandler`, `GetMyBankingHandler` and document use cases, **never direct SQL**.
+`POST /api/assistant/chat` enters `AskAssistantHandler`. The configured `IAssistantRuntime` runs either `SemanticKernelAssistantRuntime` (OpenRouter/OpenAI/Ollama) or the explicitly selected deterministic `OfflineAssistantRuntime`. The LLM may request only the registered tools visible to the caller; `ToolPolicyGate` validates each call. Read tools return data directly; write tools only prepare a confirmation card (below). Tools invoke `ListCustomersHandler`, `GetCreditApplicationHandler`, `SummarizeCustomerBalancesHandler`, `GetMyBankingHandler` and document use cases, **never direct SQL**.
 
 Write tools (notes, credit decisions, payments, cash desk, credit applications) only prepare a single-use confirmation card; the user confirms it through `POST /api/actions/{id}/confirm`, which re-authorizes with current data before executing (see [Banking operations](BANKING_OPERATIONS.md)). Application-generated notices and tool traces are authoritative; model prose is not a state-change confirmation.
 
@@ -50,7 +50,7 @@ The DB query applies document RLS before `topK`, including ACL/clearance/branch 
 
 ![Migration ownership](assets/efcore-migrations.svg)
 
-`CustomerDbContext`, `CreditDbContext`, `DocumentsDbContext` own tables, relationships, checks and indexes. Migration SQL owns PostgreSQL security functions, RLS, permissions and grants. `tools/VirtualBank.DbMigrator` uses dedicated credentials; the API never migrates schema. Static EF snapshots are historical models, independent of the current `DbContext` method. **Real EF CLI drift verification is required** before claiming migration safety.
+`CustomerDbContext`, `CreditDbContext`, `DocumentsDbContext` own tables, relationships, checks and indexes. Migration SQL owns PostgreSQL security functions, RLS, permissions and grants. `tools/VirtualBank.DbMigrator` uses dedicated credentials; the API never migrates schema. Static EF snapshots are historical models, independent of the current `DbContext` method. EF CLI drift checks (`has-pending-model-changes`, idempotent script generation) run for every context in CI and in the publication preflight; keep them green before releasing a schema change.
 
 The init bootstrap SQL only provisions roles/databases and pgvector extension. Old SQL schema/seed scripts are archived under `infra/postgres/legacy`, not run by Compose. The v4 migrator rejects an old SQL-created schema unless a deliberate migration/reset is performed after backup.
 
@@ -58,4 +58,4 @@ The init bootstrap SQL only provisions roles/databases and pgvector extension. O
 
 `infra/seed/fixtures.json` and `financial-fixtures.json` seed synthetic multi-currency customer/payment data. EUR, USD and TRY amounts are not combined into a fictional exchange-rate total. `infra/keycloak/realm-virtual-bank.json` defines demo identity subjects and roles. No persisted bank secrets or real customer records should be committed.
 
-Limitations still in scope: durable cross-revocation conversation design, assignment-projection synchronization, complete folder ACL inheritance, persistent audit storage, production secret management and complete live integration evidence. These are **not implemented enterprise guarantees**. See [Quality gate](PUBLICATION_QUALITY_GATE.md).
+Limitations still in scope: durable cross-revocation conversation design, assignment-projection synchronization, complete folder ACL inheritance, persistent audit storage, production secret management, durable confirmation cards and ARM64/load/production-deployment evidence. These are **not implemented enterprise guarantees**. See [Quality gate](PUBLICATION_QUALITY_GATE.md).

@@ -11,12 +11,22 @@
   transfers between own accounts, standing orders, planned payment cancel, credit applications, branch cash desk; the
   same operations prepared by the assistant and confirmed in the chat; cross-user confirmation attempts return 404; the
   internal-credit function refuses a credit without a matching debit.
-- **Fresh install:** a new Compose project with empty volumes migrates (5 migrations per database), seeds valid IBANs,
+- **Fresh install:** a new Compose project with empty volumes migrates (Customer 6, Credit 5, Documents 2 migrations), seeds valid IBANs,
   indexes 30 documents and passes the banking smoke tests above.
 - **RAG gate (OpenRouter `text-embedding-3-small`):** Hit@5 85.7 %, MRR@5 0.767, 0 unauthorized/forbidden hits — PASS
   (gate 70 %). After making the JSON fixtures DOC-114 (tr) and DOC-115 (de) single-language, three cross-lingual cases
   (EN/DE → Turkish HR grades, TR → German runbook) no longer hit; previously 91.4 %.
-- **Not executed here:** the Playwright e2e suite (`npm run e2e`), Bruno collection, ARM64 images, load/fault injection.
+- **CI (GitHub Actions, `tests.yml`):** on every push to `main` and every pull request the workflow builds and runs the .NET and Angular tests, the
+  PostgreSQL RLS suite on a fresh database, and, against the full Compose stack, the Keycloak claim checks, smoke
+  checks, the Bruno API collection and the Playwright browser tests (real Keycloak login through nginx). All jobs green
+  on the current `main`. The Playwright PDF document test runs only when documents are indexed
+  (`E2E_DOCUMENTS_INDEXED=1`); CI does not index documents.
+- **Not executed:** ARM64 images, load/fault injection, production-like deployment.
+
+## History
+
+The sections below are kept as the record of earlier revisions. Their "not executed" lists describe those
+revisions, not the current state above.
 
 ## Earlier status (2026-11-24, executed on a Windows 11 developer machine with .NET 10 SDK and Docker Desktop)
 
@@ -49,7 +59,7 @@ This section supersedes the "not executed here" notes below; those are kept as t
 
 ## Executed here (no .NET SDK, Docker, PostgreSQL, provider credentials)
 
-- `python tools/publication_guard.py`: validation of snapshots, Git ignore safeguards, seed references, sample-doc files, and 12 bilingual article drafts.
+- `python tools/publication_guard.py`: validation of snapshots, Git ignore safeguards, seed references and sample-doc files (the article drafts checked at the time are no longer part of this repository).
 - `python tools/evaluate_rag.py --dry-run`: validation of labeled multilingual retrieval cases against known document IDs.
 - JSON/YAML, Python syntax and sample-document sanity checks; diagram generation using Graphviz DOT.
 - Rendered and visually reviewed the synthetic PDF and DOCX fixtures (two-page layouts).
